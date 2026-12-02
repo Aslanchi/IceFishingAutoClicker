@@ -54,13 +54,11 @@ class CaptureService : Service() {
         val bmp = Bitmap.createBitmap(w + rowPadding / pixelStride, h, Bitmap.Config.ARGB_8888)
         bmp.copyPixelsFromBuffer(buffer)
         val sx = bmp.width.toFloat() / w
-        // The screenshots place the mini-game gauge in the left third. Scan a normalized ROI.
         val left = (w * 0.265f).toInt().coerceAtLeast(0)
         val right = (w * 0.345f).toInt().coerceAtMost(w - 1)
         val top = (h * 0.38f).toInt()
         val bottom = (h * 0.90f).toInt().coerceAtMost(h - 1)
         var minX = right; var maxX = left; var minY = bottom; var maxY = top
-        // Find saturated orange/yellow pixels; the target is the tall, narrow colored block.
         for (y in top until bottom step 2) for (x in left until right step 2) {
             val c = bmp.getPixel((x * sx).toInt(), y)
             val red = (c shr 16) and 255; val green = (c shr 8) and 255; val blue = c and 255
@@ -69,9 +67,8 @@ class CaptureService : Service() {
             }
         }
         if (maxY - minY < h * 0.025 || maxX - minX < 5) { bmp.recycle(); return }
-        // The white marker is a short bright horizontal line crossing the colored bar.
-        val cx = (minX + maxX) / 2
-        var markerY = -1
+        val markerY: Int
+        var foundY = -1
         var best = 0
         for (y in minY - 12..maxY + 12) {
             if (y !in 0 until h) continue
@@ -82,15 +79,15 @@ class CaptureService : Service() {
                 val rr = (c shr 16) and 255; val gg = (c shr 8) and 255; val bb = c and 255
                 if (rr > 220 && gg > 220 && bb > 220) count++
             }
-            if (count > best && count >= (maxX - minX) * 0.55f) { best = count; markerY = y }
+            if (count > best && count >= (maxX - minX) * 0.55f) { best = count; foundY = y }
         }
+        markerY = foundY
         val targetCenter = (minY + maxY) / 2
         if (markerY >= 0) {
-            val inside = abs(markerY - targetCenter) <= maxOf(2, (maxY - minY) * 0.12f)
+            val inside = abs(markerY - targetCenter) <= maxOf(2f, (maxY - minY) * 0.12f)
             if (!inside) armed = true
             if (inside && armed && System.currentTimeMillis() - lastTapAt > 180) {
-                val tapService = TapAccessibilityService.instance
-                if (tapService != null) {
+                TapAccessibilityService.instance?.let { tapService ->
                     tapService.tap(w * 0.5f, h * 0.5f)
                     lastTapAt = System.currentTimeMillis()
                     armed = false
