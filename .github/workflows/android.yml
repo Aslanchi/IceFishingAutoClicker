@@ -4,7 +4,7 @@ on:
     branches: [ main ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -16,11 +16,17 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.10.2'
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
-      - name: Upload APK
+        run: |
+          gradle --no-daemon :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk IceFishingAutoClicker.apk
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: IceFishingAutoClicker-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: IceFishingAutoClicker.apk
+      - name: Publish APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-$GITHUB_RUN_NUMBER" IceFishingAutoClicker.apk --repo "$GITHUB_REPOSITORY" --title "Ice Fishing AutoClicker build $GITHUB_RUN_NUMBER" --notes "Experimental debug APK. Visual detection still requires in-game testing."
